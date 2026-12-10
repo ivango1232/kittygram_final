@@ -6,6 +6,9 @@ on:
 jobs:
   backend_tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.10"]
     services:
       postgres:
         image: postgres:13
@@ -26,11 +29,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff==0.8.0
+          pip install ruff==0.8.0 pycodestyle==2.12.1
           pip install -r backend/requirements.txt
       - name: Lint and test backend
         env:
@@ -42,6 +45,8 @@ jobs:
           SECRET_KEY: ci-only-test-secret-key
         run: |
           python -m ruff check backend/
+          python -m ruff format --check backend/
+          python -m pycodestyle backend/
           cd backend/
           python manage.py test
 
@@ -120,4 +125,8 @@ jobs:
         with:
           to: ${{ secrets.TELEGRAM_TO }}
           token: ${{ secrets.TELEGRAM_TOKEN }}
-          message: Образы Kittygram успешно загружены!
+          message: |
+            Образы Kittygram успешно загружены!
+            Автор: ${{ github.actor }}
+            Коммит: ${{ github.event.head_commit.message }}
+            ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}

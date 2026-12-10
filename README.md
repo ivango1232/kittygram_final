@@ -45,6 +45,8 @@ Nginx принимает запросы на порту 9000, передаёт `
 ## GitHub Actions
 
 Пуш в любую ветку запускает Ruff и готовые тесты Django и React.
+Бэкенд проверяется на Python 3.9 и 3.10 — версиях, совместимых с зависимостями
+шаблона. Workflow также проверяет форматирование Ruff и стиль pycodestyle.
 После успешного прохождения обеих проверок в ветке `main` собираются
 и публикуются образы:
 
@@ -53,7 +55,8 @@ Nginx принимает запросы на порту 9000, передаёт `
 - `zeni444/kittygram_gateway:latest`.
 
 После публикации всех трёх образов бот отправляет владельцу проекта уведомление
-в Telegram. Для workflow нужны секреты репозитория `DOCKER_USERNAME`,
+в Telegram с автором, сообщением и ссылкой на коммит.
+Для workflow нужны секреты репозитория `DOCKER_USERNAME`,
 `DOCKER_PASSWORD`, `TELEGRAM_TOKEN` и `TELEGRAM_TO`.
 
 Исходный workflow находится в `.github/workflows/main.yml`, его копия для
@@ -61,6 +64,15 @@ Nginx принимает запросы на порту 9000, передаёт `
 Пароли и токены не входят в репозиторий и Docker-образы.
 
 ## Проверки
+
+Для автоматического форматирования и проверки Python-файлов перед коммитом:
+
+```bash
+pip install pre-commit==3.8.0
+pre-commit install
+```
+
+Настройки хуков находятся в `.pre-commit-config.yaml`.
 
 ```bash
 docker compose exec backend python manage.py test
