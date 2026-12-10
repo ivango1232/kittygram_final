@@ -1,26 +1,72 @@
-#  Как работать с репозиторием финального задания
+# Kittygram: контейнеры и CI/CD
 
-## Что нужно сделать
+Социальная сеть для фотографий котов. Бэкенд работает на Django REST Framework
+и Gunicorn, фронтенд — на React, база данных — PostgreSQL 13.
+Nginx принимает запросы на порту 9000, передаёт `/api/` и `/admin/` бэкенду,
+раздаёт статику и загруженные фотографии.
 
-Настроить запуск проекта Kittygram в контейнерах и CI/CD с помощью GitHub Actions
+## Локальный запуск
 
-## Как проверить работу с помощью автотестов
+1. Создайте `.env` на основе `.env.example`. Задайте собственные
+   `POSTGRES_PASSWORD` и `SECRET_KEY`. Для Docker оставьте `DB_HOST=db`.
+2. Соберите и запустите контейнеры:
 
-В корне репозитория создайте файл tests.yml со следующим содержимым:
-```yaml
-repo_owner: ваш_логин_на_гитхабе
-kittygram_domain: полная ссылка (https://доменное_имя) на ваш проект Kittygram
-taski_domain: полная ссылка (https://доменное_имя) на ваш проект Taski
-dockerhub_username: ваш_логин_на_докерхабе
+   ```bash
+   docker compose up -d --build
+   docker compose exec backend python manage.py migrate
+   docker compose exec backend python manage.py collectstatic --noinput
+   docker compose exec backend cp -r /app/collected_static/. /backend_static/static/
+   ```
+
+3. Откройте <http://localhost:9000>. Админка доступна по адресу
+   <http://localhost:9000/admin/>. При необходимости создайте администратора:
+
+   ```bash
+   docker compose exec backend python manage.py createsuperuser
+   ```
+
+Контейнер frontend копирует сборку в общий том `static` и завершается с кодом 0.
+Данные PostgreSQL сохраняются в `pg_data`, фотографии — в `media`.
+Для остановки используйте `docker compose stop`; тома при этом сохраняются.
+
+Для запуска опубликованных образов используйте
+`docker compose -f docker-compose.production.yml up -d` и те же команды
+миграции и сбора статики с параметром `-f docker-compose.production.yml`.
+
+## GitHub Actions
+
+Пуш в `main` запускает Ruff и готовые тесты Django и React.
+После успешного прохождения обеих проверок собираются и публикуются образы:
+
+- `zeni444/kittygram_backend:latest`;
+- `zeni444/kittygram_frontend:latest`;
+- `zeni444/kittygram_gateway:latest`.
+
+После публикации всех трёх образов бот отправляет владельцу проекта уведомление
+в Telegram. Для workflow нужны секреты репозитория `DOCKER_USERNAME`,
+`DOCKER_PASSWORD`, `TELEGRAM_TOKEN` и `TELEGRAM_TO`.
+
+Исходный workflow находится в `.github/workflows/main.yml`, его копия для
+проверки Практикумом — в `kittygram_workflow.yml`.
+Пароли и токены не входят в репозиторий и Docker-образы.
+
+## Проверки
+
+```bash
+docker compose exec backend python manage.py test
+docker compose run --rm frontend npm test -- --watchAll=false
 ```
 
-Скопируйте содержимое файла `.github/workflows/main.yml` в файл `kittygram_workflow.yml` в корневой директории проекта.
+Для проверок структуры проекта и опубликованных образов установите зависимости
+из `backend/requirements.txt` в виртуальное окружение и выполните:
 
-Для локального запуска тестов создайте виртуальное окружение, установите в него зависимости из backend/requirements.txt и запустите в корневой директории проекта `pytest`.
+```bash
+pytest tests/test_files.py tests/test_dockerhub_images.py
+```
 
-## Чек-лист для проверки перед отправкой задания
+В `tests.yml` указаны фактические адреса локального запуска Kittygram и Taski.
+В шаблоне также остались проверки `tests/test_connection.py`, которым нужны
+публичные HTTPS-домены обоих проектов на одном сервере. Для их запуска
+потребуется развернуть проекты на таком сервере и обновить адреса в `tests.yml`.
 
-- Проект Taski доступен по доменному имени, указанному в `tests.yml`.
-- Проект Kittygram доступен по доменному имени, указанному в `tests.yml`.
-- Пуш в ветку main запускает тестирование и деплой Kittygram, а после успешного деплоя вам приходит сообщение в телеграм.
-- В корне проекта есть файл `kittygram_workflow.yml`.
+Автор: [ivango1232](https://github.com/ivango1232).
